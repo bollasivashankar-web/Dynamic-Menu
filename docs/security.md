@@ -1,0 +1,12 @@
+# Security model
+
+One deployment serves one configured tenant. Tenant is never read from request bodies. Session, user, group, history, and cache keys include tenant scope. Separate deployment secrets and AWS resources are recommended for independent customers.
+
+- SUPER_ADMIN has all grants and is protected from API changes. ADMIN has all menu grants and audit.read. EDITOR has read, create, update, delete, move and reorder. VIEWER can read drafts. CUSTOM_ROLE starts empty. These initial grants are editable except for SUPER_ADMIN.
+- One role per account. No implicit cross-role inheritance. The backend loads current role grants for each authenticated request. Granting both role.manage and permission.manage delegates powerful administration including the ability to grant other permissions. Restrict this combination. Provision users with the CLI. Assignment changes are version checked.
+- All required permissions on a visible active node must be satisfied, including all ancestor requirements. The public endpoint filters before returning results. Menu visibility does not protect a linked application. Enforce access again at each destination.
+- Argon2 password hashes, HS256 access cookies for 15 minutes, seven-day rotating refresh cookies, issuer checks, DynamoDB session nonces, explicit logout and TTL. Secure cookies in staging and production. HttpOnly and SameSite Strict. Browser writes validate Origin. Non-browser clients may omit it. Never share JWT secrets, dotenv files, cookies or accounts between environments.
+- Login rate counter is per observed source and minute. Add trusted proxy boundaries, per-client edge throttling and request size limits before public exposure. Monitor failed auth, conflicts, SSE connection counts and DynamoDB utilization.
+- Internal paths require a single leading slash. External links require HTTPS without credentials. React renders text and icons by name. The public DTO omits creator, updater, timestamps and tenant. Nginx adds a content security policy.
+- Redis caches only immutable published snapshot data. Access filtering happens after retrieval. Secure Redis with network controls, TLS and ACLs. Cache failure falls back to DynamoDB. Public SSE carries only a revision number. Draft SSE rechecks the session and permission before each event loop.
+- The local compose configuration is for development. Keep its ports on loopback. Production requires TLS termination, secret injection, backup testing, monitoring and independent security review.

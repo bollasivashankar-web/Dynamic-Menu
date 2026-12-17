@@ -1,0 +1,8 @@
+fastapi>=0.115,<1
+uvicorn[standard]
+boto3
+redis
+PyJWT
+argon2-cffi
+python-dotenv
+pydantic>=2.10,<3

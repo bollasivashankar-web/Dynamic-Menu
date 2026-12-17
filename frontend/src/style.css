@@ -1,0 +1,391 @@
+@import "tailwindcss";
+:root {
+  font:
+    15px/1.55 "Segoe UI",
+    sans-serif;
+  color: #162d35;
+  background: #f5f7f8;
+  --accent: #087765;
+  --line: #dce5e8;
+}
+h1,
+h2,
+.brand {
+  font-weight: 650;
+  letter-spacing: -0.04em;
+}
+h1 {
+  font-size: 2.1rem;
+}
+h2,
+.brand {
+  font-size: 1.4rem;
+}
+p,
+small {
+  color: #60727b;
+}
+small {
+  display: block;
+  font-size: 0.84rem;
+}
+svg {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+button,
+a,
+.brand,
+header,
+.row,
+.nest {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+button,
+a,
+.nest {
+  padding: 8px;
+  border-radius: 8px;
+  color: #435c66;
+  font-weight: 550;
+  font-size: 0.94rem;
+  width: fit-content;
+  cursor: pointer;
+}
+button:hover,
+a:hover,
+.over,
+.active {
+  background: #dff4ed;
+  color: #086855;
+}
+button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.primary,
+.secondary {
+  padding: 10px 16px;
+  justify-content: center;
+}
+.primary,
+.primary:hover {
+  background: var(--accent);
+  color: white;
+}
+.primary:hover {
+  filter: brightness(1.12);
+}
+.secondary,
+input,
+select {
+  background: white;
+  border: 1px solid #cad6d9;
+}
+input:not([type="checkbox"]),
+select {
+  display: block;
+  border-radius: 7px;
+  padding: 9px 11px;
+  width: 100%;
+  min-width: 0;
+}
+input[type="checkbox"] {
+  accent-color: var(--accent);
+}
+label {
+  display: block;
+  font-size: 0.91rem;
+  font-weight: 550;
+  margin: 9px 0;
+}
+header {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.shell {
+  display: grid;
+  grid-template-columns: 232px minmax(0, 1fr);
+  min-height: 100vh;
+}
+aside {
+  display: flex;
+  flex-direction: column;
+  background: #112e33;
+  padding: 26px 16px;
+  gap: 5px;
+  color: white;
+}
+aside small {
+  margin: 30px 12px 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: #94b5b4;
+  font-size: 0.73rem;
+}
+.brand {
+  padding: 4px 10px;
+}
+.brand svg {
+  background: #94ebc5;
+  color: #103d39;
+  border-radius: 9px;
+  width: 34px;
+  height: 34px;
+  padding: 7px;
+}
+aside button {
+  color: #c8dcd9;
+  width: 100%;
+  padding: 11px 14px;
+  gap: 14px;
+}
+aside .chosen,
+aside button:hover {
+  color: #bcffdf;
+  background: #245052;
+}
+.logout {
+  margin-top: auto;
+}
+.top {
+  background: white;
+  padding: 20px 5%;
+  font-size: 0.9rem;
+  border-bottom: 1px solid var(--line);
+}
+article {
+  width: 90%;
+  max-width: 1160px;
+  margin: 32px auto;
+}
+.heading {
+  margin: 32px 0 22px;
+}
+.panel {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: white;
+  box-shadow: 0 3px 6px #19344204;
+  margin-bottom: 12px;
+}
+.panel header,
+.row {
+  padding: 16px 22px;
+  border-bottom: 1px solid #e7edef;
+}
+.panel header input:not([type="checkbox"]) {
+  max-width: 260px;
+}
+.row {
+  min-width: 610px;
+  padding-block: 12px;
+  gap: 5px;
+}
+.row:last-child {
+  border: 0;
+}
+.row strong,
+.row small {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.scroll {
+  overflow: auto;
+}
+.grip {
+  cursor: grab;
+  touch-action: none;
+}
+.badge {
+  background: #e4f7ee;
+  border-radius: 20px;
+  padding: 3px 11px;
+  color: #17664c;
+  font-size: 0.81rem;
+  font-weight: 600;
+}
+.off {
+  background: #f2eee5;
+  color: #79582c;
+}
+.empty {
+  text-align: center;
+  padding: 85px 12px;
+}
+.pad {
+  padding: 24px;
+}
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 14px;
+}
+.shade,
+.login {
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+  background: #132e36;
+}
+.shade {
+  position: fixed;
+  inset: 0;
+  background: #07262d66;
+  z-index: 5;
+}
+.login form {
+  width: min(390px, 94vw);
+  padding: 36px;
+}
+.login h1 {
+  margin: 26px 0 18px;
+}
+.login button {
+  margin-top: 24px;
+  width: 100%;
+}
+.editor {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 18px;
+  padding: 26px;
+  width: min(600px, 95vw);
+  max-height: 94vh;
+  overflow: auto;
+}
+.editor header,
+.wide {
+  grid-column: 1/-1;
+  width: 100%;
+}
+.editor header {
+  padding: 0 0 10px;
+}
+.editor .primary {
+  margin-top: 14px;
+}
+[role="alert"] {
+  color: #99321e;
+  background: #fff0ea;
+  padding: 10px;
+}
+article > [role="alert"],
+[role="status"] {
+  position: fixed;
+  right: 24px;
+  top: 12px;
+  z-index: 10;
+  border-radius: 9px;
+  box-shadow: 0 4px 22px #1232;
+}
+[role="status"] {
+  background: #173c38;
+  color: white;
+  padding: 12px 18px;
+}
+summary {
+  cursor: pointer;
+}
+.website header {
+  background: white;
+  padding: 20px 6%;
+  border-bottom: 1px solid var(--line);
+}
+.website section {
+  margin: 12vh 8%;
+}
+.website h1 {
+  font-size: clamp(36px, 6vw, 76px);
+}
+.dynamic > ul,
+.dynamic li > div {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.dynamic li {
+  position: relative;
+}
+.dynamic ul ul {
+  position: absolute;
+  z-index: 2;
+  background: white;
+  min-width: 190px;
+  padding: 8px;
+  border-radius: 10px;
+  box-shadow: 0 8px 30px #17343722;
+}
+.dynamic ul ul ul {
+  position: static;
+  box-shadow: none;
+  padding-left: 15px;
+}
+.mobile {
+  display: none;
+}
+.vertical > ul {
+  display: block;
+}
+.vertical ul ul {
+  position: static;
+  box-shadow: none;
+  padding-left: 18px;
+}
+hr {
+  margin: 30px 0;
+  border-color: var(--line);
+}
+@media (max-width: 800px) {
+  .shell {
+    display: block;
+  }
+  aside {
+    flex-direction: row;
+    overflow: auto;
+    align-items: center;
+    padding: 10px;
+  }
+  aside button {
+    white-space: nowrap;
+    width: auto;
+  }
+  aside small {
+    display: none;
+  }
+  .top {
+    font-size: 0.78rem;
+  }
+  .mobile {
+    display: flex;
+  }
+  .dynamic > ul {
+    display: none;
+  }
+  .opened > ul,
+  .vertical > ul {
+    display: block;
+  }
+  .dynamic ul ul {
+    position: static;
+    box-shadow: none;
+  }
+  .website header {
+    align-items: start;
+  }
+  .heading {
+    margin-top: 20px;
+  }
+  .editor {
+    padding: 14px;
+  }
+  .row {
+    min-width: 535px;
+  }
+  .row button {
+    padding: 5px;
+  }
+}

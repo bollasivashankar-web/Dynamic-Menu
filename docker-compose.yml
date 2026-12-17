@@ -1,0 +1,43 @@
+services:
+  db:
+    image: amazon/dynamodb-local:latest
+    user: root
+    command: "-jar DynamoDBLocal.jar -sharedDb -dbPath /data"
+    volumes: ["dbdata:/data"]
+    ports: ["127.0.0.1:8100:8000"]
+  redis:
+    image: redis:7-alpine
+    ports: ["127.0.0.1:6381:6379"]
+  init:
+    build: ./backend
+    env_file: .env
+    environment: &local
+      APP_ENV: development
+      DYNAMODB_ENDPOINT: http://db:8000
+      REDIS_URL: redis://redis:6379/0
+      ORIGIN: http://127.0.0.1:8080
+    command: python -m app.auth
+    depends_on: [db,redis]
+  api:
+    build: ./backend
+    env_file: .env
+    environment:
+      <<: *local
+      ADMIN_PASSWORD: ""
+    depends_on:
+      init:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD","python","-c","import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 5s
+      timeout: 4s
+      retries: 15
+    ports: ["127.0.0.1:8010:8000"]
+  web:
+    build: ./frontend
+    depends_on:
+      api:
+        condition: service_healthy
+    ports: ["127.0.0.1:8080:80"]
+volumes:
+  dbdata:
