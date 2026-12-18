@@ -65,7 +65,7 @@ class MenuService:
         snap = self.head["draft"] if snapshot is None else snapshot
         return s.query(snap) if snap else []
 
-    def public(self, user):
+    def public_tree(self, user):
         snap = self.head["live"]
         if not snap:
             return []
@@ -76,7 +76,7 @@ class MenuService:
         else:
             rows = self.rows(snap)
             cached("setex", key, 300, json.dumps(rows, default=int))
-        return t.filter_menu_by_permissions(rows, user.permissions if user else [])
+        return t.build_menu_tree(rows, user.permissions if user else [])
 
     def history(self, version):
         event = s.get(self.pk, f"V#{version:020d}")

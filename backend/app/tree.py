@@ -132,10 +132,19 @@ def validate_menu_hierarchy(rows, depth):
             heights[child] = height
 
 
-def grouped(rows):
+def grouped(rows, grants=None):
     groups = defaultdict(list)
-    for row in sorted(rows, key=lambda r: r["display_order"]):
+    allowed = set(grants) if grants is not None else None
+    for row in rows:
+        if allowed is not None and not (
+            row["is_active"]
+            and row["is_visible"]
+            and allowed.issuperset(row["required_permissions"])
+        ):
+            continue
         groups[row["parent_id"]].append(row)
+    for siblings in groups.values():
+        siblings.sort(key=lambda r: r["display_order"])
     return groups
 
 
@@ -151,40 +160,28 @@ def get_menu_ancestors(rows, id):
     return result[::-1]
 
 
-def get_menu_descendants(rows, id):
-    groups = grouped(rows)
+def get_menu_descendants(rows, id, grants=None):
+    groups = grouped(rows, grants)
 
     def walk(parent):
-        for node in groups[parent]:
+        for node in groups.get(parent, ()):
             yield node
             yield from walk(node["menu_id"])
 
     return list(walk(id))
 
 
-def build_menu_tree(rows):
-    groups = grouped(rows)
+def build_menu_tree(rows, grants=None):
+    groups = grouped(rows, grants)
 
     def walk(parent):
-        return [r | {"children": walk(r["menu_id"])} for r in groups[parent]]
+        return [r | {"children": walk(r["menu_id"])} for r in groups.get(parent, ())]
 
     return walk(None)
 
 
 def filter_menu_by_permissions(rows, grants):
-    groups = grouped(rows)
-
-    def walk(parent):
-        for r in groups[parent]:
-            if (
-                r["is_active"]
-                and r["is_visible"]
-                and set(r["required_permissions"]) <= set(grants)
-            ):
-                yield r
-                yield from walk(r["menu_id"])
-
-    return list(walk(None))
+    return get_menu_descendants(rows, None, grants)
 
 
 def normalize(siblings):
@@ -197,7 +194,8 @@ def move_menu(rows, item, parent, order):
     item["parent_id"] = parent
     groups = grouped([r for r in rows if r is not item])
     groups[parent].insert(order - 1, item)
-    normalize(groups[old])
+    if old != parent:
+        normalize(groups[old])
     normalize(groups[parent])
 
 

@@ -71,7 +71,7 @@ def draft(m: Svc, u=read) -> Tree:
 @router.get("/public/tree")
 def public(m: Svc, u=Depends(optional)) -> PublicTree:
     rev = m.head["published"]
-    return PublicTree(revision=rev, published=rev, items=t.build_menu_tree(m.public(u)))
+    return PublicTree(revision=rev, published=rev, items=m.public_tree(u))
 
 
 @router.post("/menus", status_code=201)

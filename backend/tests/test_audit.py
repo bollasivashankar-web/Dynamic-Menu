@@ -511,3 +511,16 @@ def test_external(g):
         dict(title="A", slug="a", path="https://example.org", menu_type="external"),
         201,
     )
+
+
+def test_filtered_tree_and_flat_list_agree(g):
+    hidden = g.add("Restricted", required_permissions=["menu.publish"])
+    g.add("Child", hidden)
+    g.add("Last")
+    g.add("First", display_order=1)
+    g.publish()
+    reader = signin("reader")
+    flat = reader.get(prefix + "/menus", params={"group": g.name, "active": True})
+    assert [r["title"] for r in flat.json()] == ["First", "Last"]
+    assert [r["title"] for r in g.public()] == ["First", "Last"]
+    assert len(g.call("/menus/tree")["items"]) == 3
