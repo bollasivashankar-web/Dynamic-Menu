@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -11,7 +12,7 @@ export const schema = z
     parent_id: z.string(),
     display_order: z.number().int().positive(),
     icon: z.string().regex(/^[a-zA-Z0-9-]{0,50}$/),
-    description: z.string().max(500),
+    description: z.string().max(5000),
     menu_type: z.enum(["internal", "external"]),
     target: z.enum(["_self", "_blank"]),
     is_active: z.boolean(),
@@ -43,21 +44,25 @@ export function Editor({
   save: (body: unknown) => void;
 }) {
   const { item, parent } = selection;
-  const exclude = item ? flat([item]) : [];
+  const exclude = new Set(item ? flat([item]).map((x) => x.menu_id) : []);
+  const lastPosition = (parentId: string) =>
+    items.filter(
+      (x) => (x.parent_id ?? "") === parentId && x.menu_id !== item?.menu_id,
+    ).length + 1;
   const {
     register,
     formState: { errors },
     handleSubmit,
     setValue,
     getValues,
+    watch,
   } = useForm({
     resolver: zodResolver(schema),
     defaultValues: item
       ? { ...item, parent_id: parent }
       : {
           parent_id: parent,
-          display_order:
-            items.filter((x) => (x.parent_id || "") === parent).length + 1,
+          display_order: lastPosition(parent),
           is_active: true,
           is_visible: true,
           required_permissions: [],
@@ -67,6 +72,10 @@ export function Editor({
           menu_type: "internal",
         },
   });
+  const count = lastPosition(watch("parent_id"));
+  useEffect(() => {
+    if (getValues("display_order") > count) setValue("display_order", count);
+  }, [count, getValues, setValue]);
   return (
     <div className="shade">
       <form
@@ -107,7 +116,7 @@ export function Editor({
           <select {...register("parent_id")}>
             <option value="">Top level</option>
             {items
-              .filter((i) => !exclude.some((x) => x.menu_id === i.menu_id))
+              .filter((i) => !exclude.has(i.menu_id))
               .map((i) => (
                 <option key={i.menu_id} value={i.menu_id}>
                   {i.title} · {i.path}
@@ -117,10 +126,13 @@ export function Editor({
         </label>
         <label>
           Position
-          <input
-            type="number"
-            {...register("display_order", { valueAsNumber: true })}
-          />
+          <select {...register("display_order", { valueAsNumber: true })}>
+            {Array.from({ length: count }, (_, i) => (
+              <option key={i} value={i + 1}>
+                {i + 1}
+              </option>
+            ))}
+          </select>
         </label>
         <label>
           Link type
@@ -146,7 +158,11 @@ export function Editor({
         </label>
         <label className="wide">
           Description
-          <input {...register("description")} />
+          <textarea rows={7} maxLength={5000} {...register("description")} />
+          <small>
+            Separate paragraphs with a blank line. Use ## Heading or
+            [Label](https://example.org) on its own line.
+          </small>
         </label>
         <label>
           <input type="checkbox" {...register("is_active")} /> Enabled

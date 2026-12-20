@@ -75,5 +75,28 @@ export function useTree(group: string, draft: boolean) {
   return result;
 }
 export function flat(items: Item[]): Item[] {
-  return items.flatMap((i) => [i, ...flat(i.children)]);
+  const result: Item[] = [];
+  function visit(item: Item) {
+    result.push(item);
+    item.children.forEach(visit);
+  }
+  items.forEach(visit);
+  return result;
+}
+
+export function matchingBranches(items: Item[], query: string) {
+  const needle = query.trim().toLowerCase();
+  if (!needle) return null;
+  const visible = new Set<string>();
+  function visit(item: Item) {
+    item.children.forEach(visit);
+    if (
+      (item.title + " " + item.path).toLowerCase().includes(needle) ||
+      item.children.some((child) => visible.has(child.menu_id))
+    ) {
+      visible.add(item.menu_id);
+    }
+  }
+  items.forEach(visit);
+  return visible;
 }

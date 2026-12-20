@@ -71,8 +71,8 @@ class Role(Grant):
 
 def add_user(name, role, password):
     Person(username=name, role=role)
-    if not 12 <= len(password) <= 256 or not s.get("ROLE", role):
-        raise ValueError("Invalid role or password length (12–256)")
+    if not 8 <= len(password) <= 256 or not s.get("ROLE", role):
+        raise ValueError("Invalid role or password length (8–256)")
     s.put("USER", name, dict(username=name, role=role, hash=ph.hash(password)), True)
 
 
@@ -94,7 +94,7 @@ def unauthorized():
     raise HTTPException(401, "Sign in required")
 
 
-def issue(response, name, sid, nonce):
+def issue(response, name, sid, nonce, password_id):
     now = int(time.time())
     for kind, seconds in [("access", 900), ("refresh", 604800)]:
         token = jwt.encode(
@@ -102,6 +102,7 @@ def issue(response, name, sid, nonce):
                 sub=name,
                 sid=sid,
                 nonce=nonce,
+                password_id=password_id,
                 kind=kind,
                 iat=now,
                 exp=now + seconds,
@@ -119,12 +120,12 @@ def issue(response, name, sid, nonce):
             samesite="strict",
             path="/api/v1" if kind == "access" else "/api/v1/auth",
         )
-    return profile(name)
+    return profile(name, password_id)
 
 
-def profile(name):
+def profile(name, password_id=None):
     user = s.get("USER", name)
-    if not user:
+    if not user or user.get("password_id") != password_id:
         unauthorized()
     role = s.get("ROLE", user["role"])
     if not role:
@@ -157,19 +158,27 @@ def claims(request, kind="access"):
 
 
 def current(request: Request):
-    return profile(claims(request)["sub"])
+    data = claims(request)
+    return profile(data["sub"], data.get("password_id"))
 
 
 def optional(request: Request):
-    return (
-        current(request)
-        if request.cookies.get("access") or request.cookies.get("refresh")
-        else None
-    )
+    if not request.cookies.get("access"):
+        return None
+    try:
+        return current(request)
+    except HTTPException as exc:
+        if exc.status_code != 401:
+            raise
+        # Public routes still serve the anonymous view after session expiry.
+        return None
 
 
 def require(*perms):
-    def check(user: Profile = Depends(current)):
+    def check(request: Request, user: Profile = Depends(current)):
+        # Existing editor and custom roles may still carry write grants.
+        if request.method != "GET" and user.role not in {"ADMIN", "SUPER_ADMIN"}:
+            raise HTTPException(403, "Administrator access required")
         if not set(perms) <= set(user.permissions):
             raise HTTPException(403, "Permission denied")
         return user
@@ -177,21 +186,25 @@ def require(*perms):
     return Depends(check)
 
 
-@router.post("/auth/login")
-def login(body: Login, response: Response, request: Request) -> Profile:
+def limit_attempts(request):
     bucket = f"{request.client.host}#{int(time.time()) // 60}"
     if int(s.increment("LIMIT", bucket, 120)) > 30:
         raise HTTPException(429, "Try again in one minute")
+
+
+@router.post("/auth/login")
+def login(body: Login, response: Response, request: Request) -> Profile:
+    limit_attempts(request)
     user = s.get("USER", body.username)
     try:
         ph.verify(user.get("hash", dummy), body.password)
     except VerifyMismatchError:
-        unauthorized()
+        raise HTTPException(401, "Incorrect username or password")
     if not user:
         unauthorized()
     sid, nonce = s.uid(), s.uid()
     s.put("SESSION", sid, dict(nonce=nonce, ttl=int(time.time()) + 604800), True)
-    return issue(response, body.username, sid, nonce)
+    return issue(response, body.username, sid, nonce, user.get("password_id"))
 
 
 @router.post("/auth/refresh")
@@ -215,7 +228,7 @@ def refresh(request: Request, response: Response) -> Profile:
         )
     except s.db.exceptions.ConditionalCheckFailedException:
         unauthorized()
-    return issue(response, data["sub"], data["sid"], nonce)
+    return issue(response, data["sub"], data["sid"], nonce, data.get("password_id"))
 
 
 @router.post("/auth/logout")
@@ -234,6 +247,42 @@ def logout(request: Request, response: Response) -> bool:
 @router.get("/auth/me")
 def me(user=Depends(current)) -> Profile:
     return user
+
+
+class PasswordChange(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    current_password: str = Field(min_length=1, max_length=256)
+    new_password: str = Field(min_length=8, max_length=256)
+    confirm_password: str = Field(min_length=8, max_length=256)
+
+
+def replace_password(row, password):
+    if not 8 <= len(password) <= 256:
+        raise ValueError("Password must be 8 to 256 characters")
+    checked_update(
+        "USER",
+        row["username"],
+        row | {"hash": ph.hash(password), "password_id": s.uid()},
+        int(row.get("version", 0)),
+    )
+
+
+@router.post("/auth/change-password")
+def change_password(
+    body: PasswordChange, request: Request, response: Response, user=Depends(current)
+) -> bool:
+    limit_attempts(request)
+    if body.new_password != body.confirm_password:
+        raise HTTPException(422, "New passwords do not match")
+    if body.new_password == body.current_password:
+        raise HTTPException(422, "Choose a different password")
+    row = s.get("USER", user.username)
+    try:
+        ph.verify(row["hash"], body.current_password)
+    except VerifyMismatchError:
+        raise HTTPException(403, "Current password is incorrect")
+    replace_password(row, body.new_password)
+    return logout(request, response)
 
 
 @router.get("/permissions")

@@ -172,8 +172,12 @@ def test_cache(g):
     assert g.public()[0]["title"] == "Changed"
 
 
-def test_rbac(g):
-    c = signin("reader")
+@pytest.mark.parametrize("role", ["VIEWER", "EDITOR", "delegated"])
+def test_rbac(g, role):
+    if role == "delegated":
+        s.put("ROLE", role, dict(role=role, permissions=auth.permissions), True)
+    auth.add_user(role, role, password)
+    c = signin(role)
     a = g.add()
     for verb, path, data in [
         ("post", "/publish", None),
@@ -185,7 +189,15 @@ def test_rbac(g):
         ("post", "/versions/1/rollback", None),
     ]:
         g.call("/menus" + path, verb, data, 403, c)
-    assert c.get(prefix + "/admin/audit-logs").status_code == 403
+    assert c.get(prefix + "/menus/tree").status_code == 200
+    if role != "delegated":
+        assert c.get(prefix + "/admin/audit-logs").status_code == 403
+    assert (
+        c.post(
+            prefix + "/roles", json={"role": "blocked", "permissions": []}
+        ).status_code
+        == 403
+    )
     assert g.menu(a)["title"] == "Root"
 
 
@@ -524,3 +536,52 @@ def test_filtered_tree_and_flat_list_agree(g):
     assert [r["title"] for r in flat.json()] == ["First", "Last"]
     assert [r["title"] for r in g.public()] == ["First", "Last"]
     assert len(g.call("/menus/tree")["items"]) == 3
+
+
+def test_admin_can_edit(g):
+    auth.add_user("manager", "ADMIN", password)
+    a = g.add()
+    g.call("/menus/" + a, "patch", {"title": "Changed"}, client=signin("manager"))
+    assert g.menu(a)["title"] == "Changed"
+
+
+def test_password_change_revokes_all_sessions():
+    name = "password_test"
+    auth.add_user(name, "ADMIN", password)
+    first, second = signin(name), signin(name)
+    url = prefix + "/auth/change-password"
+    new = uuid.uuid4().hex[:8]
+    body = dict(current_password=password, new_password=new, confirm_password=new)
+    assert TestClient(app).post(url, json=body).status_code == 401
+    for changes, status in [
+        (dict(current_password=uuid.uuid4().hex), 403),
+        (dict(new_password=new[:7], confirm_password=new[:7]), 422),
+        (dict(confirm_password=password), 422),
+        (dict(new_password=password, confirm_password=password), 422),
+    ]:
+        assert first.post(url, json=body | changes).status_code == status
+    assert first.post(url, json=body).status_code == 200
+    assert not first.cookies
+    assert second.get(prefix + "/auth/me").status_code == 401
+    assert second.post(prefix + "/auth/refresh").status_code == 401
+    for value, status in [(password, 401), (new, 200)]:
+        assert (
+            first.post(
+                prefix + "/auth/login", json=dict(username=name, password=value)
+            ).status_code
+            == status
+        )
+    assert first.get(prefix + "/auth/me").status_code == 200
+    assert first.post(prefix + "/auth/refresh").status_code == 200
+
+
+def test_stale_cookie_only_gets_public_links(g):
+    g.add("Public")
+    g.add("Private", required_permissions=["menu.read"])
+    g.publish()
+    visitor = TestClient(app)
+    visitor.cookies.set("access", "expired")
+    public = g.call("/public/tree", client=visitor)
+    assert [r["title"] for r in public["items"]] == ["Public"]
+    g.call("/menus/tree", client=visitor, status=401)
+    assert visitor.get(prefix + "/events?draft=true").status_code == 401

@@ -11,7 +11,7 @@
 | AWS_REGION | us-east-1 by default |
 | REDIS_URL | optional redis://127.0.0.1:6381/0 locally. Use a private rediss:// endpoint with authentication on AWS or omit |
 | JWT_SECRET | required independent random secret per environment, minimum 32 characters |
-| ADMIN_USER, ADMIN_PASSWORD | initial bootstrap only. Default username admin. Password 12–256 characters or interactive input |
+| ADMIN_USER, ADMIN_PASSWORD | initial bootstrap only. Default username admin. Password 8 to 256 characters or interactive input |
 | ORIGIN | exact browser origin without trailing slash, required. Native http://127.0.0.1:5173, Compose http://127.0.0.1:8080 |
 | MAX_DEPTH | 64 by default, range 1–100. Do not reduce below existing tree depth |
 

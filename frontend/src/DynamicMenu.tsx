@@ -1,8 +1,9 @@
-import { NavLink, useLocation } from "react-router-dom";
+import { Link, NavLink, useLocation } from "react-router-dom";
 import { useState } from "react";
-import { Menu, ChevronDown } from "lucide-react";
+import { Menu, ChevronDown, ArrowUpRight } from "lucide-react";
 import { DynamicIcon, iconNames } from "lucide-react/dynamic";
 import { type Item, useTree } from "./api";
+const icons = new Map(iconNames.map((name) => [name as string, name]));
 function LinkItem({ item, grants }: { item: Item; grants: string[] }) {
   const [open, set] = useState(false);
   if (
@@ -11,7 +12,7 @@ function LinkItem({ item, grants }: { item: Item; grants: string[] }) {
     !item.required_permissions.every((x) => grants.includes(x))
   )
     return null;
-  const icon = iconNames.find((x) => x === item.icon);
+  const icon = icons.get(item.icon);
   const label = (
     <>
       {icon && <DynamicIcon name={icon} />} {item.title}
@@ -87,10 +88,33 @@ export function DynamicMenu({
     </nav>
   );
 }
+export function PageContent({ text }: { text: string }) {
+  return text.split(/\n\s*\n/).map((block, index) => {
+    if (block.startsWith("## ")) return <h2 key={index}>{block.slice(3)}</h2>;
+    const link = block.match(/^\[([^\]\n]+)\]\((https:\/\/[^\s()\\]+)\)$/);
+    const url = link && URL.canParse(link[2]) ? new URL(link[2]) : null;
+    if (link && url && !url.username && !url.password)
+      return (
+        <a
+          key={index}
+          className="resource"
+          href={link[2]}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          {link[1]}
+          <ArrowUpRight aria-hidden="true" />
+        </a>
+      );
+    return <p key={index}>{block}</p>;
+  });
+}
 export function Website({
+  signedIn,
   group,
   grants,
 }: {
+  signedIn: boolean;
   group: string;
   grants: string[];
 }) {
@@ -107,14 +131,15 @@ export function Website({
   return (
     <main className="website">
       <header>
-        <b>Canopy</b>
+        <Link to="/" className="brand">
+          AI Knowledge
+        </Link>
         <DynamicMenu items={tree.data?.items || []} grants={grants} />
-        <a href="/admin">Workspace</a>
+        <a href={signedIn ? "/admin" : "/admin/login"}>
+          Login
+        </a>
       </header>
       <section>
-        <small>
-          {group} / Published · {tree.data?.published ?? 0}
-        </small>
         <h1>
           {tree.isError
             ? "Navigation unavailable"
@@ -123,8 +148,8 @@ export function Website({
               : (page?.title ??
                 (location.pathname === "/" ? "Welcome" : "Page unavailable"))}
         </h1>
-        <p>{page?.description}</p>
-        {!tree.data?.items.length && <p>No public links available.</p>}
+        {page?.description && <PageContent text={page.description} />}
+        {tree.data?.items.length === 0 && <p>No public links available.</p>}
       </section>
     </main>
   );

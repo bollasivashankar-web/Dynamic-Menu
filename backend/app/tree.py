@@ -33,7 +33,7 @@ class Input(Position):
     icon: str = Field(default="", pattern="^[a-zA-Z0-9-]{0,50}$")
     menu_type: Literal["internal", "external"] = "internal"
     target: Literal["_self", "_blank"] = "_self"
-    description: str = Field(default="", max_length=500)
+    description: str = Field(default="", max_length=5000)
     is_active: bool = True
     is_visible: bool = True
     required_permissions: list[str] = Field(default_factory=list, max_length=20)

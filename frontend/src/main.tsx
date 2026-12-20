@@ -1,16 +1,15 @@
 import { createRoot } from "react-dom/client";
-import { useState, useEffect } from "react";
-import { BrowserRouter, Routes, Route, Link } from "react-router-dom";
+import { useState, useEffect, useMemo } from "react";
+import { BrowserRouter, Routes, Route, Link, Navigate } from "react-router-dom";
 import { QueryClientProvider } from "@tanstack/react-query";
 import {
-  GitFork,
+  Menu,
+  LockKeyhole,
   LayoutDashboard,
   ListTree,
-  History,
   Eye,
   Users,
   KeyRound,
-  ScrollText,
   Settings,
   LogOut,
   Plus,
@@ -25,7 +24,6 @@ import {
   message,
   client,
   type Item,
-  type Tree,
   type User,
 } from "./api";
 import { DynamicMenu, Website } from "./DynamicMenu";
@@ -33,31 +31,15 @@ import { Editor, type Selection } from "./Editor";
 import { Rows } from "./Rows";
 import { Access } from "./Access";
 import "./style.css";
-const pages = [
-  "Dashboard",
-  "Menus",
-  "Preview",
-  "Versions",
-  "Roles",
-  "Permissions",
-  "Audit logs",
-  "Settings",
-];
-const icons = [
-  LayoutDashboard,
-  ListTree,
-  Eye,
-  History,
-  Users,
-  KeyRound,
-  ScrollText,
+const sections = {
+  Dashboard: LayoutDashboard,
+  Menus: ListTree,
+  Preview: Eye,
+  Roles: Users,
+  Permissions: KeyRound,
   Settings,
-];
-const brand = (
-  <div className="brand">
-    <GitFork /> Canopy
-  </div>
-);
+};
+const brand = <div className="brand">AI Knowledge</div>;
 function Login() {
   const [error, set] = useState("");
   return (
@@ -73,7 +55,7 @@ function Login() {
             );
             client.clear();
             client.setQueryData(["/auth/me", ""], result.data);
-            location.reload();
+            location.replace("/admin");
           } catch (err) {
             set(message(err));
           }
@@ -81,6 +63,9 @@ function Login() {
       >
         {brand}
         <h1>Sign in</h1>
+        {location.search === "?changed" && (
+          <p>Password changed. Sign in with your new password.</p>
+        )}
         <label>
           Username
           <input name="username" required autoComplete="username" />
@@ -96,106 +81,112 @@ function Login() {
         </label>
         {error && <p role="alert">{error}</p>}
         <button className="primary">Sign in</button>
+        <Link to="/">Back to website</Link>
       </form>
     </main>
   );
 }
-type Entry = {
-  cursor: string;
-  action: string;
-  revision: number;
-  actor: string;
-  created_at: string;
-  source?: number;
-  menu_id?: string;
-};
-function HistoryList({
-  audit,
-  group,
-  rollback,
-  grants,
-}: {
-  audit: boolean;
-  group: string;
-  rollback?: (v: number) => void;
-  grants: string[];
-}) {
-  const [after, set] = useState("");
-  const [view, show] = useState(0);
-  const list = useData<Entry[]>(
-    (audit ? "/admin/audit-logs" : "/menus/versions") +
-      "?limit=20&after=" +
-      encodeURIComponent(after),
-    group,
-  );
-  const selected = useData<Tree>("/menus/versions/" + view, group, !!view);
-  if (list.error) return <p role="alert">{message(list.error)}</p>;
+function ChangePassword({ username }: { username: string }) {
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [show, setShow] = useState(false);
   return (
-    <section className="panel pad">
-      {selected.data && (
-        <>
-          <h2>Release {view}</h2>
-          <DynamicMenu sidebar items={selected.data.items} grants={grants} />
-        </>
-      )}
-      {list.data?.map((x) => (
-        <header key={x.cursor}>
-          <div>
-            <b>
-              #{x.revision} · {x.action} {x.source && "from #" + x.source}
-            </b>
-            <small>
-              {x.actor} · {new Date(x.created_at).toLocaleString()} {x.menu_id}
-            </small>
-          </div>
-          {!audit && (
-            <div>
-              <button onClick={() => show(x.revision)}>Inspect</button>
-              {rollback && (
-                <button
-                  onClick={() =>
-                    confirm(
-                      "Restore release " +
-                        x.revision +
-                        " to both draft and website?",
-                    ) && rollback(x.revision)
-                  }
-                >
-                  Restore
-                </button>
-              )}
-            </div>
-          )}
-        </header>
-      ))}
-      {!list.data?.length && (
-        <p>{list.isLoading ? "Loading…" : "No records"}</p>
-      )}
-      {after && <button onClick={() => set("")}>Latest</button>}
-      {list.data?.length === 20 && (
-        <button onClick={() => set(list.data![19].cursor)}>Older</button>
-      )}
-    </section>
+    <form
+      className="panel pad"
+      onSubmit={async (event) => {
+        event.preventDefault();
+        const fields = Object.fromEntries(new FormData(event.currentTarget));
+        if (fields.new_password !== fields.confirm_password)
+          return setError("New passwords do not match");
+        setBusy(true);
+        setError("");
+        try {
+          await api.post("/auth/change-password", fields);
+          client.clear();
+          location.replace("/admin/login?changed");
+        } catch (err) {
+          setError(message(err));
+          setBusy(false);
+        }
+      }}
+    >
+      <h2>Change password</h2>
+      <p>Changing the password for {username} signs you out on every device.</p>
+      <p>Use 8 to 256 characters for your new password.</p>
+      <div className="max-w-md">
+        <label>
+          Current password
+          <input
+            type={show ? "text" : "password"}
+            name="current_password"
+            autoComplete="current-password"
+            required
+            maxLength={256}
+          />
+        </label>
+        <label>
+          New password
+          <input
+            type={show ? "text" : "password"}
+            name="new_password"
+            autoComplete="new-password"
+            required
+            minLength={8}
+            maxLength={256}
+          />
+        </label>
+        <label>
+          Confirm new password
+          <input
+            type={show ? "text" : "password"}
+            name="confirm_password"
+            autoComplete="new-password"
+            required
+            minLength={8}
+            maxLength={256}
+          />
+        </label>
+        <label>
+          <input
+            type="checkbox"
+            checked={show}
+            onChange={(e) => setShow(e.target.checked)}
+          />{" "}
+          Show passwords
+        </label>
+        {error && <p role="alert">{error}</p>}
+        <button className="primary" disabled={busy}>
+          {busy ? "Saving…" : "Change password"}
+        </button>
+      </div>
+    </form>
   );
 }
 function Admin({ user }: { user: User }) {
-  const [page, go] = useState(1);
+  const [page, go] = useState("Menus");
   const [group, choose] = useState(
     localStorage.getItem("group") || "main-navigation",
   );
   const [selection, select] = useState<Selection>();
   const [notice, set] = useState("");
   const [error, fail] = useState("");
-  const tree = useTree(group, true);
+  const [expanded, expand] = useState(false);
+  const admin = ["ADMIN", "SUPER_ADMIN"].includes(user.role);
+  const has = (p: string) => user.permissions.includes(p);
+  const can = (p: string) => admin && has(p);
+  const draft = has("menu.read");
+  const tree = useTree(group, draft);
+  const restricted =
+    (page === "Roles" || page === "Permissions") && !has("role.manage");
   const dashboard = useData<{
     groups: string[];
     active: number;
     max_depth: number;
-  }>("/admin/dashboard", group);
+  }>("/admin/dashboard", group, draft);
   const perms = useData<string[]>("/permissions", "").data || [];
   const { items = [], revision = 0, published = 0 } = tree.data || {};
-  const all = flat(items);
-  const can = (p: string) => user.permissions.includes(p);
+  const all = useMemo(() => flat(items), [items]);
+
   function change(value: string) {
     if (!/^[a-zA-Z0-9_-]{1,64}$/.test(value)) return fail("Invalid group name");
     localStorage.setItem("group", value);
@@ -211,6 +202,7 @@ function Admin({ user }: { user: User }) {
     return () => clearTimeout(timer);
   }, [notice]);
   async function write(method: string, url: string, data?: unknown) {
+    if (!admin) return;
     fail("");
     try {
       await api.request({
@@ -221,14 +213,16 @@ function Admin({ user }: { user: User }) {
         headers: { "If-Match": String(selection?.revision ?? revision) },
       });
       select(undefined);
-      set(
-        url.endsWith("publish")
-          ? "Published"
-          : url.endsWith("rollback")
-            ? "Release restored"
-            : "Changes saved",
-      );
-      await client.invalidateQueries();
+      set(url.endsWith("publish") ? "Published" : "Changes saved");
+      if (url.startsWith("/menus")) {
+        await Promise.all(
+          ["/menus/tree", "/admin/dashboard"].map((path) =>
+            client.invalidateQueries({ queryKey: [path, group] }),
+          ),
+        );
+      } else {
+        await client.invalidateQueries();
+      }
     } catch (e) {
       fail(message(e));
       tree.refetch();
@@ -239,82 +233,89 @@ function Admin({ user }: { user: User }) {
   );
   return (
     <div className="shell">
-      <aside>
-        {brand}
-        <small>Workspace</small>
-        {pages.map((label, index) => {
-          const Icon = icons[index];
-          if (
-            ([4, 5].includes(index) &&
-              !(can("role.manage") && can("permission.manage"))) ||
-            (index === 6 && !can("audit.read"))
-          )
-            return null;
-          return (
+      <div className="mast">
+        <header className="bar">
+          {brand}
+          <button
+            className="navToggle"
+            aria-expanded={expanded}
+            aria-controls="sections"
+            onClick={() => expand(!expanded)}
+          >
+            <Menu />
+            Navigation
+          </button>
+          <div className="account">
+            <span>
+              {user.username}
+              <small>{user.role.replaceAll("_", " ").toLowerCase()}</small>
+            </span>
             <button
-              key={label}
-              className={page === index ? "chosen" : ""}
-              onClick={() => {
-                go(index);
-                fail("");
+              className="logout"
+              onClick={async () => {
+                try {
+                  await api.post("/auth/logout");
+                  client.clear();
+                  location.replace("/");
+                } catch (e) {
+                  fail(message(e));
+                }
               }}
             >
-              <Icon />
-              {label}
+              <LogOut />
+              Sign out
             </button>
-          );
-        })}
-        <button
-          className="logout"
-          onClick={async () => {
-            try {
-              await api.post("/auth/logout");
-              client.clear();
-              location.reload();
-            } catch (e) {
-              fail(message(e));
-            }
-          }}
-        >
-          <LogOut />
-          Sign out
-        </button>
-      </aside>
-      <main>
-        <header className="top">
-          <span>
-            Workspace / <b>{pages[page]}</b>
-          </span>
-          <span>
-            {user.username} · {user.role}
-          </span>
+          </div>
         </header>
+        <nav
+          aria-label="Workspace"
+          id="sections"
+          className={expanded ? "expanded" : ""}
+        >
+          {Object.entries(sections).map(([label, Icon]) => {
+            return (
+              <button
+                key={label}
+                aria-current={page === label ? "page" : undefined}
+                className={page === label ? "chosen" : ""}
+                onClick={() => {
+                  go(label);
+                  expand(false);
+                  fail("");
+                }}
+              >
+                <Icon />
+                {label}
+              </button>
+            );
+          })}
+        </nav>
+      </div>
+      <main>
         <article>
-          <header>
-            <div>
-              <small>Navigation group</small>
-              <div className="flex">
-                <select
-                  aria-label="Navigation group"
-                  value={group}
-                  onChange={(e) => change(e.target.value)}
-                >
-                  {groups.map((g) => (
-                    <option key={g}>{g}</option>
-                  ))}
-                </select>
-                {can("menu.create") && (
-                  <button
-                    aria-label="New group"
-                    onClick={() => {
-                      const value = prompt("Name your navigation group");
-                      if (value) change(value);
-                    }}
-                  >
-                    <Plus />
-                  </button>
-                )}
-              </div>
+          <header className="context">
+            <div className="groupPicker">
+              <label htmlFor="group">Navigation group</label>
+              <select
+                id="group"
+                aria-label="Navigation group"
+                value={group}
+                onChange={(e) => change(e.target.value)}
+              >
+                {groups.map((g) => (
+                  <option key={g}>{g}</option>
+                ))}
+              </select>
+              <button
+                disabled={!can("menu.create") || !draft}
+                aria-label="New group"
+                onClick={() => {
+                  const value = prompt("Name your navigation group");
+                  if (value) change(value);
+                }}
+              >
+                <Plus />
+              </button>
             </div>
             <Link target="_blank" to={"/?group=" + group}>
               View website <ArrowUpRight />
@@ -322,50 +323,79 @@ function Admin({ user }: { user: User }) {
           </header>
           <header className="heading">
             <div>
-              <h1>{pages[page]}</h1>
-              <p>
-                Draft {revision} · Published {published}
-              </p>
+              <h1>{page}</h1>
+              <div className="versions">
+                {draft && (
+                  <>
+                    <span>
+                      Draft <b>{revision}</b>
+                    </span>
+                    <span aria-hidden="true">/</span>
+                  </>
+                )}
+                <span>
+                  Published <b>{published}</b>
+                </span>
+                {!admin && (
+                  <span className="readonly">
+                    <LockKeyhole />
+                    Read only
+                  </span>
+                )}
+              </div>
             </div>
-            {page === 1 && tree.data && (
+            {page === "Menus" && tree.data && (
               <div className="flex gap-2">
-                {can("menu.create") && (
-                  <button className="secondary" onClick={() => edit("")}>
-                    <Plus /> Add link
-                  </button>
-                )}
-                {can("menu.publish") && (
-                  <button
-                    className="primary"
-                    disabled={revision === published}
-                    onClick={() =>
-                      confirm("Publish the entire draft?") &&
-                      write("post", "/menus/publish")
-                    }
-                  >
-                    <Upload /> Publish
-                  </button>
-                )}
+                <button
+                  disabled={!can("menu.create") || !draft}
+                  className="secondary"
+                  onClick={() => edit("")}
+                >
+                  <Plus /> Add link
+                </button>
+                <button
+                  className="primary"
+                  disabled={
+                    !can("menu.publish") || !draft || revision === published
+                  }
+                  onClick={() =>
+                    confirm("Publish the entire draft?") &&
+                    write("post", "/menus/publish")
+                  }
+                >
+                  <Upload /> Publish
+                </button>
               </div>
             )}
           </header>
+          {page === "Settings" && <ChangePassword username={user.username} />}
           {notice && <div role="status">{notice}</div>}
           {error && (
             <button role="alert" onClick={() => fail("")}>
               {error} ×
             </button>
           )}
-          {tree.error ? (
+          {restricted ? (
+            <section className="panel pad restricted">
+              <LockKeyhole />
+              <h2>Access restricted</h2>
+              <p>Your role does not have access to {page.toLowerCase()}</p>
+            </section>
+          ) : tree.error ? (
             <p role="alert">{message(tree.error)}</p>
           ) : !tree.data ? (
             <p>Loading…</p>
           ) : (
             <>
-              {page === 0 && (
+              {page === "Dashboard" && (
                 <section className="stats">
                   {[
                     ["All links", all.length],
-                    ["Enabled", dashboard.data?.active],
+                    [
+                      "Enabled",
+                      dashboard.data?.active ??
+                        all.filter((i) => i.is_active).length,
+                    ],
                     ["Groups", groups.length],
                     ["Published version", published],
                   ].map(([label, value]) => (
@@ -376,16 +406,16 @@ function Admin({ user }: { user: User }) {
                   ))}
                 </section>
               )}
-              {page === 1 && (
+              {page === "Menus" && (
                 <Rows
                   key={group}
                   items={items}
-                  can={can}
+                  can={(p) => draft && can(p)}
                   edit={edit}
                   write={write}
                 />
               )}
-              {selection && (
+              {selection && admin && draft && (
                 <Editor
                   selection={selection}
                   items={all}
@@ -401,10 +431,12 @@ function Admin({ user }: { user: User }) {
                   }
                 />
               )}
-              {page === 2 && (
+              {page === "Preview" && (
                 <section className="panel pad">
+                  <h2>Top navigation</h2>
                   <DynamicMenu items={items} grants={user.permissions} />
                   <hr />
+                  <h2>Sidebar</h2>
                   <DynamicMenu
                     sidebar
                     items={items}
@@ -412,27 +444,17 @@ function Admin({ user }: { user: User }) {
                   />
                 </section>
               )}
-              {(page === 3 || page === 6) && (
-                <HistoryList
-                  key={group + page}
-                  audit={page === 6}
-                  group={group}
-                  grants={user.permissions}
-                  rollback={
-                    can("menu.rollback")
-                      ? (v) =>
-                          write("post", "/menus/versions/" + v + "/rollback")
-                      : undefined
-                  }
-                />
+              {(page === "Roles" || page === "Permissions") && (
+                <fieldset disabled={!can("permission.manage")}>
+                  <Access all={perms} users={page === "Roles"} write={write} />
+                </fieldset>
               )}
-              {(page === 4 || page === 5) && (
-                <Access all={perms} users={page === 4} write={write} />
-              )}
-              {page === 7 && (
+              {page === "Settings" && (
                 <section className="panel pad">
                   <h2>Workspace settings</h2>
-                  <p>Maximum depth · {dashboard.data?.max_depth}</p>
+                  <p>
+                    Maximum depth · {dashboard.data?.max_depth ?? "Restricted"}
+                  </p>
                   <label>
                     Default group on this device
                     <select
@@ -461,19 +483,26 @@ function App() {
     sessionStorage.getItem("group") ||
     "main-navigation";
   sessionStorage.setItem("group", group);
-  if (me.isLoading) return <p>Loading…</p>;
+  const user = me.error ? undefined : me.data;
+  if (me.isLoading && location.pathname.startsWith("/admin"))
+    return <p>Loading…</p>;
   return (
     <Routes>
       <Route
+        path="/admin/login"
+        element={user ? <Navigate to="/admin" replace /> : <Login />}
+      />
+      <Route
         path="/admin/*"
-        element={me.data && !me.error ? <Admin user={me.data} /> : <Login />}
+        element={user ? <Admin user={user} /> : <Navigate to="/" replace />}
       />
       <Route
         path="*"
         element={
           <Website
             group={group}
-            grants={me.error ? [] : me.data?.permissions || []}
+            signedIn={!!user}
+            grants={user?.permissions || []}
           />
         }
       />

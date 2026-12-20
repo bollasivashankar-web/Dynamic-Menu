@@ -6,6 +6,7 @@ See [interactive OpenAPI](http://127.0.0.1:8010/docs) and [machine-readable sche
 |---|---|---|
 | POST | /auth/login | username and password, returns profile and sets HttpOnly cookies |
 | POST | /auth/refresh | rotate refresh token and access token |
+| POST | /auth/change-password | Signed-in account only. Supply current_password, new_password and confirm_password. Requires 8 to 256 characters and revokes all sessions on success |
 | POST | /auth/logout | revoke session and clear cookies |
 | GET | /auth/me, /permissions | signed-in profile or permission catalogue |
 | GET | /public/tree | anonymous or signed-in filtered published navigation |
@@ -28,7 +29,7 @@ See [interactive OpenAPI](http://127.0.0.1:8010/docs) and [machine-readable sche
 | GET | /admin/audit-logs | audit.read, group history |
 | GET | /events | text/event-stream, public published version or ?draft=true with menu.read |
 
-Pass the numeric revision from GET /menus/tree in the If-Match header on every menu write, including publish and rollback. New groups start at 0. Ordering is one-based. Changes to parent or position also check move or reorder rights. Send explicit null to move to the root. Versions and audit lists accept limit 1–100 (default 50) and after set to the last cursor, URL-encoded. Events carry an id and JSON version. A reconnect delivers the current head.
+Menu, role and assignment writes require ADMIN or SUPER_ADMIN in addition to the listed permissions. Pass the numeric revision from GET /menus/tree in the If-Match header on every menu write, including publish and rollback. New groups start at 0. Ordering is one-based. Changes to parent or position also check move or reorder rights. Send explicit null to move to the root. Versions and audit lists accept limit 1–100 (default 50) and after set to the last cursor, URL-encoded. Events carry an id and JSON version. A reconnect delivers the current head.
 
 ## Example using native Python requests via httpx
 
